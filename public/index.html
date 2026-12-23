@@ -1,0 +1,75 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@200;400;800&family=Lalezar&family=Amiri&family=Marhey&display=swap" rel="stylesheet">
+<style>
+:root{--a:#2f7bff;--bg:#0e1424;--c:#19213a;--t:#eef1fa;--r:18px;--fs:15px;--fw:400;--ff:Vazirmatn}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:var(--fw) var(--fs) var(--ff),sans-serif}
+#app{max-width:520px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding:12px;gap:8px}
+button,input,select,textarea{font:inherit;padding:10px;border-radius:12px;border:1px solid var(--a);background:var(--c);color:var(--t);width:100%}
+button{background:var(--a);color:#000;font-weight:800;cursor:pointer}
+#main{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:6px}a{color:var(--a)}
+.stage{perspective:700px;padding:50px 30px}
+.cube{position:relative;height:150px;transform-style:preserve-3d;transform:rotateX(-18deg) rotateY(-24deg)}
+.cube div{position:absolute;inset:0;border:2px solid var(--a);background:var(--c);display:grid;place-items:center;font:800 38px Vazirmatn;direction:ltr;transform:translateZ(45px);box-shadow:0 0 30px var(--a)}
+.cube i{position:absolute;background:var(--a);opacity:.45}
+.cube .top{left:0;right:0;height:90px;top:-45px;transform:rotateX(90deg)}
+.cube .side{top:0;bottom:0;width:90px;right:-45px;transform:rotateY(90deg)}
+.item{display:flex;gap:10px;align-items:center;background:var(--c);padding:10px;border-radius:14px;cursor:pointer}
+.item img,.av{width:40px;height:40px;border-radius:50%;background:var(--a);object-fit:cover}
+.msg{background:var(--c);padding:8px 14px;border-radius:var(--r);max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine{align-self:flex-end;border:1px solid var(--a)}
+.anim{font-size:56px;background:none;border:0;animation:b 1s infinite alternate}@keyframes b{to{transform:scale(1.25) rotate(8deg)}}
+.pro{font:28px Lalezar;color:#000;background:linear-gradient(120deg,#fce38a,#c99a2e);transform:rotate(-4deg)}
+#nav{display:flex;gap:8px}#nav button{aspect-ratio:1.4;background:var(--c);color:var(--t)}
+@media(prefers-reduced-motion:reduce){.anim{animation:none}}
+</style><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const L={fa:{set:'⚙️ تنظیمات',con:'👥 مخاطبین',bot:'🤖 ربات‌ساز',own:'👑 پروساز',pro:'ثبت نام اکانت پرو',guest:'اکانت عادی مهمان (۱ ساعته)',phone:'ثبت نام با شماره',saved:'🔖 پیام ذخیره',send:'ارسال',write:'پیام...',back:'بازگشت',out:'خروج',save:'ذخیره'},en:{set:'⚙️ Settings',con:'👥 Contacts',bot:'🤖 Bot maker',own:'👑 Pro maker',pro:'Register Pro',guest:'Guest account (1 hour)',phone:'Register with phone',saved:'🔖 Saved messages',send:'Send',write:'Message...',back:'Back',out:'Log out',save:'Save'}};
+let P={lang:'fa',theme:'blue',ff:'Vazirmatn',fw:'400',r:'18px',fs:'15px',custom:'#ff66cc'},token='',S,view='con',peer,wantPro,last;
+try{Object.assign(P,JSON.parse(localStorage.nova||'{}'));token=localStorage.token||''}catch{}
+const t=k=>L[P.lang][k];
+const THEMES={blue:['#2f7bff','#0e1424','#19213a'],yellow:['#ffd23f','#17150c','#282410'],red:['#ff5566','#1a0d10','#2c171c'],neon:['#39ffea','#07021a','#180b38'],emerald:['#34d399','#03201a','#0a382d'],gold:['#e9bd4f','#14100a','#2b2112'],custom:[]};
+function style(){const s=document.documentElement,c=P.theme=='custom'?[P.custom,'#111522','#1d2333']:THEMES[P.theme];
+['--a','--bg','--c'].forEach((v,i)=>s.style.setProperty(v,c[i]));for(const k of['ff','fw','r','fs'])s.style.setProperty('--'+k,P[k]);s.lang=P.lang;s.dir=P.lang=='fa'?'rtl':'ltr';try{localStorage.nova=JSON.stringify(P)}catch{}}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(x=>x));return e}
+const btn=(x,f)=>el('button',{textContent:x,onclick:f});
+const inp=(p,o={})=>el('input',{placeholder:p,...o});
+const sel=(v,opts,f)=>{const s=el('select',{onchange:()=>f(s.value)},...opts.map(([a,b])=>el('option',{value:a,textContent:b||a})));s.value=v;return s};
+async function api(n,d={}){const r=await fetch('/api/'+n,{method:'POST',body:JSON.stringify({token,...d})}),j=await r.json();if(!r.ok){if(r.status==401)logout();throw alert(j.error)}return j}
+function logout(){token='';S=null;try{localStorage.token=''}catch{}home()}
+async function enter(j){token=j.token;try{localStorage.token=token}catch{}view=wantPro?'pro':'con';peer=null;await load();draw()}
+const page=(...k)=>app.replaceChildren(el('div',{id:'main'},...k));
+function home(){wantPro=false;page(el('div',{className:'stage'},el('div',{className:'cube'},el('i',{className:'top'}),el('i',{className:'side'}),el('div',{textContent:'Nova Chat'}))),
+btn(t('pro'),()=>{wantPro=true;phone()}),btn(t('guest'),()=>{const n=inp('یوزرنیم');page(n,btn('ورود',async()=>enter(await api('guest',{name:n.value}))),btn(t('back'),home))}),btn(t('phone'),phone),
+btn(P.lang=='fa'?'English':'فارسی',()=>{P.lang=P.lang=='fa'?'en':'fa';style();home()}))}
+async function phone(){const{bot}=await api('config'),p=inp('شماره موبایل (09...)',{type:'tel'}),g=inp('آیدی عددی تلگرام',{inputMode:'numeric'}),c=inp('کد ۱۰ رقمی',{inputMode:'numeric'});
+page(el('b',{textContent:'لطفاً با شماره خود ثبت نام کنید'}),p,el('p',{textContent:'برای احراز هویت وارد ربات شوید، Start بزنید و آیدی تلگرام خود را وارد کنید:'}),el('a',{href:'https://t.me/'+bot,target:'_blank',textContent:'@'+bot}),g,
+btn('ارسال کد',async()=>{await api('code',{phone:p.value,tgid:g.value});alert('کد در تلگرام ارسال شد')}),c,btn('تایید کد',async()=>enter(await api('verify',{phone:p.value,code:c.value}))),btn(t('back'),home))}
+async function load(){S=await api('state',{peer})}
+const avatar=u=>u.avatar?el('img',{src:u.avatar,alt:''}):el('span',{className:'av'});
+function item(u,label){return el('div',{className:'item',onclick:async()=>{peer=u.id;view='chat';await load();draw()}},avatar(u),el('span',{textContent:label||`${u.name} ${u.owner?'👑':u.pro?'⭐':''}${u.bot?'🤖':''} ${u.phone}${S.unread.includes(u.id)?' 💬':''}`}))}
+function messages(){const box=$('#msgs');box.replaceChildren(...S.msgs.map(m=>{const e=el('div',{className:`msg ${m.sticker} ${m.from==S.me.id?'mine':''}`,textContent:m.text});if(m.color)e.style.color=m.color;return e}));const k=peer+S.msgs.length+S.msgs.at(-1)?.at;if(k!=last){$('#main').scrollTop=1e9;last=k}}
+function draw(){const m=S.me,main=el('div',{id:'main'});let foot;
+if(view=='chat'){const i=inp(t('write')),col=el('input',{type:'color',value:'#ffffff'});let color='';col.oninput=()=>color=col.value;col.style.width='50px';
+ const send=async(text,sticker)=>{await api('send',{to:peer,text,sticker,color:sticker?'':color});i.value='';await load();messages()};
+ i.onkeydown=e=>e.key=='Enter'&&send(i.value);
+ const u=S.users.find(u=>u.id==peer);main.append(el('b',{textContent:u?u.name:t('saved')}),el('div',{id:'msgs',style:'display:flex;flex-direction:column;gap:8px'}));
+ const stick=sel('',[['','😊'],...['😂','😍','🔥','👏','🎉'].map(x=>['anim:'+x,x]),...['😀','👍','❤️'].map(x=>[':'+x,x]),...(m.pro?['کارت درسته','ایول','دمت گرم'].map(x=>['pro:'+x,x]):[])],v=>{const[k,x]=v.split(':');stick.value='';send(x,k)});stick.style.width='70px';
+ foot=el('div',{className:'row'},stick,m.pro&&col,i,btn(t('send'),()=>send(i.value)))}
+if(view=='con'){const q=inp('🔍 یوزرنیم / شماره'),list=el('div');const fill=()=>list.replaceChildren(...S.users.filter(u=>(u.name+u.phone).includes(q.value)).map(u=>item(u)));q.oninput=fill;fill();main.append(item(m,t('saved')),q,list)}
+if(view=='set'){const set=k=>v=>{P[k]=v;style();draw()},n=inp('یوزرنیم',{value:m.name}),h=el('input',{type:'checkbox',checked:m.hide,style:'width:auto'});let av;
+ const f=el('input',{type:'file',accept:'image/*',onchange:async()=>{const b=await createImageBitmap(f.files[0]),c=el('canvas',{width:96,height:96}),s=Math.min(b.width,b.height);c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,96,96);av=c.toDataURL('image/jpeg',.7)}});
+ const themes=['blue','yellow','red',...(m.pro?['neon','emerald','gold','custom']:[])];
+ main.append('زبان / Language',sel(P.lang,[['fa','فارسی'],['en','English']],set('lang')),'تم / Theme',sel(P.theme,[['blue','آبی'],['yellow','زرد'],['red','قرمز'],['neon','نئونی ⭐'],['emerald','زمرد ⭐'],['gold','طلایی براق ⭐'],['custom','رنگ دلخواه ⭐']].filter(x=>themes.includes(x[0])),set('theme')),
+ m.pro&&el('input',{type:'color',value:P.custom,onchange:e=>{P.theme='custom';set('custom')(e.target.value)}}),'فونت',sel(P.ff,[['Vazirmatn'],['Lalezar'],['Amiri'],['Marhey'],['Tahoma']],set('ff')),sel(P.fw,[['200','نازک'],['400','متوسط'],['800','کلفت']],set('fw')),'گوشه پیام',sel(P.r,[['18px','گرد'],['0px','تیز'],['8px','کند']],set('r')),'اندازه متن',sel(P.fs,[['13px','ریز'],['15px','معمولی'],['19px','درشت'],['23px','خیلی درشت']],set('fs')),
+ 'پروفایل',n,f,el('label',{},h,' مخفی کردن شماره'),btn(t('save'),async()=>{await api('profile',{name:n.value,hide:h.checked,avatar:av});await load();alert('✓')}),!m.pro&&m.phone&&btn(t('pro'),()=>{view='pro';draw()}),btn(t('out'),logout))}
+if(view=='pro'){const u=inp('نام کاربری پرو'),p=inp('پسورد پرو',{type:'password'});main.append(u,p,btn('فعال‌سازی',async()=>{await api('activate',{user:u.value,pass:p.value});alert('برای مالک ارسال شد؛ منتظر تایید باشید')}))}
+if(view=='bot'){const n=inp('نام ربات'),r=el('textarea',{rows:5,value:'سلام=سلام'});main.append(n,'هر خط: پیام=جواب',r,btn('ساخت ربات',async()=>{await api('bot',{name:n.value,rules:r.value});await load();view='con';draw()}))}
+if(view=='own'){const u=inp('نام کاربری پرو'),p=inp('پسورد'),b=inp('یوزرنیم خریدار (اختیاری)'),d=sel('1',[['1','یک ماهه'],['2','دو ماهه'],['3','سه ماهه'],['-1','نامحدود']],()=>{}),ph=inp('شماره دلخواه'),nm=inp('یوزرنیم حساب جدید');
+ main.append(u,p,d,b,btn('ساخت اکانت پرو',async()=>{await api('key',{user:u.value,pass:p.value,months:d.value,buyer:b.value});alert('ساخته شد')}),el('hr'),ph,nm,btn('ساخت حساب و ورود به آن',async()=>enter(await api('account',{phone:ph.value,name:nm.value}))))}
+const nav=el('div',{id:'nav'},...['set','con',m.pro&&'bot',m.owner&&'own'].filter(x=>x).map(v=>btn(t(v),async()=>{view=v;peer=null;await load();draw()})));
+app.replaceChildren(main,...[foot,nav].filter(x=>x));if(view=='chat'){last=0;messages()}}
+setInterval(async()=>{if(!S||!token)return;const was=S.me.pro;await load();if(view=='chat')messages();else if(was!=S.me.pro){view='con';draw()}},3000);
+style();if(token)load().then(draw);else home();
+</script></html>
